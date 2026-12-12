@@ -55,7 +55,7 @@ def load_cases(path: Path) -> list[EvalCase]:
 def run_eval(kb: KnowledgeBase, cfg: AgentConfig, cases: list[EvalCase]) -> list[EvalResult]:
     results = []
     for case in cases:
-        hits = kb.search(case.question, top_k=1, min_score=cfg.kb_min_score)
+        hits = kb.search(case.question, top_k=1, min_score=cfg.kb_threshold)
         got = hits[0].entry.question if hits else None
         results.append(EvalResult(case, got, hits[0].score if hits else 0.0))
     return results

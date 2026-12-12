@@ -30,7 +30,7 @@ from pipecat.turns.user_mute.always_user_mute_strategy import AlwaysUserMuteStra
 from pipecat.workers.runner import WorkerRunner
 
 from .config import AgentConfig, load_config
-from .knowledge import KnowledgeBase
+from .embedding_kb import build_knowledge_base
 from .latency import TurnLatencyObserver
 from .prompts import build_system_prompt
 from .services import build_llm, build_stt, build_tts, build_vad
@@ -41,7 +41,7 @@ from .transcript import TranscriptLogger
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: AgentConfig):
     session_id = uuid.uuid4().hex[:8]
     transcript = TranscriptLogger(session_id)
-    kb = KnowledgeBase.from_file(cfg.knowledge_path)
+    kb = build_knowledge_base(cfg)
     logger.info("Session {} | KB {} mục | {}", session_id, len(kb), cfg.summary())
 
     stt = build_stt(cfg)

@@ -45,3 +45,22 @@ Dữ liệu lấy từ `logs/transcript-*.jsonl` (STT Gipformer, TTS Edge). Mớ
 - Đã cài đặt `TurnLatencyObserver` trong `src/voice_agent/latency.py` và gắn vào `PipelineWorker` trong `src/voice_agent/bot.py`.
 - Đã thêm lệnh `voice-agent latency <paths>` trong `src/voice_agent/cli.py` để tính số lượt, trung bình và P90 từ các file `logs/transcript-*.jsonl`.
 - Đã kiểm chứng bằng 3 unit test trong `tests/test_latency.py` (đều pass).
+
+## 6. Bài nâng cao A — Retrieval bằng embedding
+
+- Code: `src/voice_agent/embedding_kb.py` (`EmbeddingKnowledgeBase` kế thừa `KnowledgeBase`, giữ nguyên `search(query, top_k, min_score)`), bật bằng `KB_RETRIEVER=embedding`. Embedding gọi qua OpenRouter (`openai/text-embedding-3-small`), vector các mục được cache ở `.cache/embeddings.json`, lỗi mạng thì tự quay về tìm kiếm từ khoá.
+- Test mới: `tests/test_embedding_kb.py` (10 test, dùng embedder giả, không cần mạng).
+- Bộ câu hỏi so sánh: `eval/paraphrase_questions.json` gồm 24 câu (18 trong phạm vi diễn đạt bằng từ đồng nghĩa hoặc văn nói, một số lấy lỗi STT thật từ log; 6 ngoài phạm vi). Nhãn do nhóm tự gán theo `knowledge/faq.md`.
+
+| Retriever | `eval/questions.json` | `eval/paraphrase_questions.json` |
+| --- | ---: | ---: |
+| Từ khoá (trước) | 100% (18/18) | 58% (14/24) |
+| Embedding (sau) | 83% (15/18) | 79% (19/24) |
+
+Cách đo: `voice-agent eval --retriever embedding` và `voice-agent eval --retriever embedding --path eval/paraphrase_questions.json` (cần `OPENAI_API_KEY` OpenRouter trong `.env`; ngưỡng `KB_EMBED_MIN_SCORE=0.4`).
+
+**Nhận xét (số đo thật, ngưỡng 0.4):**
+- Câu diễn đạt bằng từ đồng nghĩa/văn nói: embedding tốt hơn rõ rệt, từ 58% lên 79% (ví dụ "người yêu đến thăm có lên phòng được không", "để xe máy ở chỗ nào trong khu" đều trả đúng mục, trong khi từ khoá không tìm thấy).
+- Bộ `questions.json` ban đầu: embedding **kém hơn** từ khoá, 83% so với 100%. Lỗi nằm ở câu ngoài phạm vi: "học phí kỳ này đóng ở phòng tài chính" (0.57) và "giá vé máy bay đi Đà Nẵng" (0.41) bị khớp nhầm vào mục khác, và một câu về bạn bè bị khớp nhầm sang mục nấu ăn.
+- Không chỉ ngưỡng là chưa đủ: điểm các câu đúng thấp nhất là 0.41, trong khi câu ngoài phạm vi bị khớp nhầm cao nhất là 0.57, hai khoảng này chồng lên nhau. Nâng ngưỡng sẽ làm mất thêm nhiều câu đúng (nhiều câu đúng chỉ đạt 0.41–0.49).
+- Kết luận: embedding giúp nhận ra câu hỏi diễn đạt khác, nhưng từ chối câu ngoài phạm vi kém hơn từ khoá. Vì vậy cấu hình mặc định vẫn là `KB_RETRIEVER=keyword`. Hướng cải thiện (chưa làm): kết hợp điểm từ khoá và embedding, hoặc để LLM xác nhận kết quả tìm được có thực sự trả lời câu hỏi.

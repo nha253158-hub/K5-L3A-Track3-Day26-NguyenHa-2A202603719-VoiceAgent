@@ -98,3 +98,7 @@ Ghi chú về cách đo: số lấy từ `latency_s` trong `logs/transcript-*.js
 - Chạy agent & thống kê latency tự động:
   - `.\.venv\Scripts\voice-agent.exe run`
   - `.\.venv\Scripts\voice-agent.exe latency logs/transcript-*.jsonl`
+
+## 7. Bài nâng cao A — Retrieval bằng embedding
+
+`KB_RETRIEVER=keyword|embedding` chọn retriever (mặc định `keyword`). Bản embedding (`src/voice_agent/embedding_kb.py`) tính cosine giữa câu hỏi và heading + câu trả lời của từng mục, dùng `openai/text-embedding-3-small` qua OpenRouter với ngưỡng `KB_EMBED_MIN_SCORE`. Vector mục được cache ở `.cache/embeddings.json` (đã ignore trong git); mỗi lượt hỏi tốn thêm một lời gọi embedding nên tool chạy trong thread (`asyncio.to_thread`) để không chặn pipeline. Nếu gọi embedding lỗi thì tự dùng tìm kiếm từ khoá. Số liệu trước/sau xem `docs/EVALUATION.md` mục 6: trên bộ câu diễn đạt khác, embedding đạt 79% so với 58% của từ khoá, nhưng trên `eval/questions.json` chỉ đạt 83% so với 100% do khớp nhầm câu ngoài phạm vi, nên mặc định vẫn dùng từ khoá.

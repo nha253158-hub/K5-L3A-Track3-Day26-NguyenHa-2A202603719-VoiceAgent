@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import os
 import re
 import subprocess
 import sys
 
 from .config import PROJECT_ROOT, ConfigError, load_config
+from .embedding_kb import build_knowledge_base
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
 from .latency import expand_paths, extract_latencies, summarize_latencies
@@ -97,7 +99,7 @@ def ping_provider(cfg, provider: str) -> tuple[bool, str]:
 
 def cmd_ask(args: argparse.Namespace) -> int:
     cfg = load_config()
-    kb = KnowledgeBase.from_file(cfg.knowledge_path)
+    kb = build_knowledge_base(cfg)
     result = search_knowledge(kb, cfg, " ".join(args.question))
     if not result["found"]:
         print("found=false → agent sẽ trả lời: chưa có thông tin trong tài liệu.")
@@ -109,7 +111,9 @@ def cmd_ask(args: argparse.Namespace) -> int:
 
 def cmd_eval(args: argparse.Namespace) -> int:
     cfg = load_config()
-    kb = KnowledgeBase.from_file(cfg.knowledge_path)
+    if args.retriever:
+        cfg = dataclasses.replace(cfg, kb_retriever=args.retriever)
+    kb = build_knowledge_base(cfg)
     results = run_eval(kb, cfg, load_cases(args.path))
     for r in results:
         mark = "✓" if r.passed else "✗"
@@ -230,6 +234,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     ev = sub.add_parser("eval", help="Đo retrieval accuracy trên eval/questions.json (offline)")
     ev.add_argument("--path", default=EVAL_PATH)
+    ev.add_argument(
+        "--retriever", choices=("keyword", "embedding"), help="Ghi đè KB_RETRIEVER trong .env"
+    )
     ev.set_defaults(func=cmd_eval)
 
     run = sub.add_parser("run", help="Chạy voice agent, mở http://localhost:7860/client")

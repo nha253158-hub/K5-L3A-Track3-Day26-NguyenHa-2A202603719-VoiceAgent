@@ -28,3 +28,6 @@ logs/*
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Cache embedding (bài nâng cao A)
+.cache/

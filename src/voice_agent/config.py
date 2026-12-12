@@ -53,6 +53,9 @@ class AgentConfig:
     knowledge_path: Path = PROJECT_ROOT / "knowledge" / "faq.md"
     kb_top_k: int = 3
     kb_min_score: float = 0.2
+    kb_retriever: str = "keyword"
+    embedding_model: str = "openai/text-embedding-3-small"
+    kb_embed_min_score: float = 0.4
 
     llm_provider: str = "openai"
     llm_model: str = ""
@@ -82,6 +85,11 @@ class AgentConfig:
         provider = getattr(self, f"{kind}_provider")
         return explicit or DEFAULT_MODELS.get((kind, provider), "")
 
+    @property
+    def kb_threshold(self) -> float:
+        """Ngưỡng điểm theo retriever đang dùng (cosine và từ khoá có thang khác nhau)."""
+        return self.kb_embed_min_score if self.kb_retriever == "embedding" else self.kb_min_score
+
     def required_providers(self) -> set[str]:
         return {self.llm_provider, self.stt_provider, self.tts_provider}
 
@@ -101,6 +109,8 @@ class AgentConfig:
         _check_range(errors, "VAD_CONFIDENCE", self.vad_confidence, 0.0, 1.0)
         _check_range(errors, "KB_TOP_K", self.kb_top_k, 1, 20)
         _check_range(errors, "KB_MIN_SCORE", self.kb_min_score, 0.0, 1.0)
+        _check_choice(errors, "KB_RETRIEVER", self.kb_retriever, ("keyword", "embedding"))
+        _check_range(errors, "KB_EMBED_MIN_SCORE", self.kb_embed_min_score, 0.0, 1.0)
 
         if not self.agent_name.strip():
             errors.append("AGENT_NAME không được để trống")
@@ -163,6 +173,11 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         knowledge_path=knowledge,
         kb_top_k=_parse(errors, "KB_TOP_K", get("KB_TOP_K", "3"), int),
         kb_min_score=_parse(errors, "KB_MIN_SCORE", get("KB_MIN_SCORE", "0.2"), float),
+        kb_retriever=get("KB_RETRIEVER", "keyword").lower() or "keyword",
+        embedding_model=get("EMBEDDING_MODEL", "openai/text-embedding-3-small"),
+        kb_embed_min_score=_parse(
+            errors, "KB_EMBED_MIN_SCORE", get("KB_EMBED_MIN_SCORE", "0.4"), float
+        ),
         llm_provider=get("LLM_PROVIDER", "openai").lower() or "openai",
         llm_model=get("LLM_MODEL"),
         llm_base_url=get("LLM_BASE_URL"),
