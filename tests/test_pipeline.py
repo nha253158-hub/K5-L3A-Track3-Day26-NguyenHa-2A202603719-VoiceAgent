@@ -91,3 +91,23 @@ def test_system_prompt_enforces_voice_and_grounding(base_env):
     assert "Mai" in prompt
     assert SEARCH_KNOWLEDGE in prompt
     assert "markdown" in prompt
+
+
+def test_openrouter_whisper_edge_factory(base_env, monkeypatch):
+    import faster_whisper
+
+    monkeypatch.setattr(faster_whisper, "WhisperModel", lambda *a, **kw: object())
+    cfg = load_config(
+        {
+            **base_env,
+            "LLM_BASE_URL": "https://openrouter.ai/api/v1",
+            "LLM_MODEL": "openai/gpt-4o-mini",
+            "STT_PROVIDER": "whisper",
+            "TTS_PROVIDER": "edge",
+            "TTS_VOICE": "vi-VN-HoaiMyNeural",
+        }
+    )
+    cfg.validate()
+    assert type(build_stt(cfg)).__name__ == "WhisperSTTService"
+    assert "openrouter.ai" in str(build_llm(cfg, "x")._client.base_url)
+    assert type(build_tts(cfg)).__name__ == "EdgeTTSService"

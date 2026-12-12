@@ -13,8 +13,8 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 LLM_PROVIDERS = ("openai", "anthropic")
-STT_PROVIDERS = ("openai", "deepgram")
-TTS_PROVIDERS = ("openai", "cartesia")
+STT_PROVIDERS = ("openai", "deepgram", "whisper", "gipformer")
+TTS_PROVIDERS = ("openai", "cartesia", "edge")
 
 # Provider -> biến môi trường chứa API key.
 API_KEY_ENV = {
@@ -29,8 +29,11 @@ DEFAULT_MODELS = {
     ("llm", "anthropic"): "",  # để Pipecat chọn mặc định
     ("stt", "openai"): "gpt-4o-transcribe",
     ("stt", "deepgram"): "nova-3",
+    ("stt", "whisper"): "small",
+    ("stt", "gipformer"): "g-group-ai-lab/gipformer1.5-68M-rnnt",
     ("tts", "openai"): "gpt-realtime-2.1-mini",
     ("tts", "cartesia"): "",  # để Pipecat chọn mặc định
+    ("tts", "edge"): "",
 }
 
 PLACEHOLDER_KEYS = {"", "sk-replace_me", "replace_me"}
@@ -130,6 +133,7 @@ class AgentConfig:
             **{
                 API_KEY_ENV[p]: mask_secret(self.api_key(p))
                 for p in sorted(self.required_providers())
+                if p in API_KEY_ENV
             },
         }
 

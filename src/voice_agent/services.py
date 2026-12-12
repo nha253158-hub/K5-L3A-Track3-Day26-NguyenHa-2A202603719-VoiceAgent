@@ -42,6 +42,18 @@ def build_stt(cfg: AgentConfig):
                 **_drop_empty(model=model, language=_language(cfg.language))
             ),
         )
+    if cfg.stt_provider == "whisper":
+        from pipecat.services.whisper.stt import WhisperSTTService
+
+        return WhisperSTTService(
+            settings=WhisperSTTService.Settings(
+                **_drop_empty(model=model, language=_language(cfg.language))
+            ),
+        )
+    if cfg.stt_provider == "gipformer":
+        from .gipformer_stt_service import GipformerSTTService
+
+        return GipformerSTTService(repo=model)
     raise ValueError(f"STT provider không hỗ trợ: {cfg.stt_provider}")
 
 
@@ -95,6 +107,11 @@ def build_tts(cfg: AgentConfig):
                 **_drop_empty(model=model, voice=cfg.tts_voice, language=_language(cfg.language))
             ),
         )
+    if cfg.tts_provider == "edge":
+        from .edge_tts_service import EdgeTTSService
+
+        voice = cfg.tts_voice if "-" in cfg.tts_voice else "vi-VN-HoaiMyNeural"
+        return EdgeTTSService(voice=voice, speed=cfg.tts_speed)
     raise ValueError(f"TTS provider không hỗ trợ: {cfg.tts_provider}")
 
 

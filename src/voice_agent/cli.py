@@ -11,6 +11,7 @@ import sys
 from .config import PROJECT_ROOT, ConfigError, load_config
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
+from .latency import expand_paths, extract_latencies, summarize_latencies
 from .tools import search_knowledge
 
 EVAL_PATH = PROJECT_ROOT / "eval" / "questions.json"
@@ -43,6 +44,9 @@ def cmd_check(args: argparse.Namespace) -> int:
     if args.online:
         failed = 0
         for provider in sorted(cfg.required_providers()):
+            if provider not in {"openai", "anthropic", "deepgram", "cartesia"}:
+                print(f"✓ {provider}: không cần API key")
+                continue
             ok, detail = ping_provider(cfg, provider)
             failed += not ok
             print(f"{'✓' if ok else '✗'} {provider}: {detail}")
@@ -189,6 +193,20 @@ def submission_checks() -> list[tuple[str, bool, str]]:
     return checks
 
 
+def cmd_latency(args: argparse.Namespace) -> int:
+    paths = expand_paths(args.paths)
+    if not paths:
+        print("✗ Không tìm thấy file transcript nào.")
+        return 1
+    values = extract_latencies(paths)
+    if not values:
+        print("✗ Chưa có bản ghi latency nào trong transcript.")
+        return 1
+    count, mean, p90 = summarize_latencies(values)
+    print(f"Số lượt: {count} | Trung bình: {mean:.3f}s | P90: {p90:.3f}s")
+    return 0
+
+
 def cmd_submission_check(args: argparse.Namespace) -> int:
     checks = submission_checks()
     for name, ok, detail in checks:
@@ -218,6 +236,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--host", default="localhost")
     run.add_argument("--port", type=int, default=7860)
     run.set_defaults(func=cmd_run)
+
+    lat = sub.add_parser("latency", help="Thống kê latency trung bình và p90 từ transcript")
+    lat.add_argument("paths", nargs="+", help="Đường dẫn hoặc glob tới logs/transcript-*.jsonl")
+    lat.set_defaults(func=cmd_latency)
 
     sub.add_parser("submission-check", help="Checklist trước khi nộp bài").set_defaults(
         func=cmd_submission_check
